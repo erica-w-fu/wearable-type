@@ -3,13 +3,15 @@ import type { ViewMode } from '../App';
 
 type Props = {
   view: ViewMode;
+  visible: boolean;
   onChangeView: (next: ViewMode) => void;
+  onHome: () => void;
 };
 
 function IconMinus() {
   return (
     <svg className="hdrTabIcon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M5 12h14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="square" />
+      <path d="M5 12h14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" />
     </svg>
   );
 }
@@ -21,17 +23,24 @@ function IconPlus() {
         d="M12 5v14M5 12h14"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.5"
+        strokeWidth="2.5"
         strokeLinecap="square"
       />
     </svg>
   );
 }
 
-export default function Header({ view, onChangeView }: Props) {
+export default function Header({ view, visible, onChangeView, onHome }: Props) {
   return (
-    <header className="hdr">
-      <div className="hdrTitle">wearable type</div>
+    <header className={`hdr ${visible ? '' : 'hdr--hidden'}`} inert={!visible}>
+      <button
+        type="button"
+        className="hdrTitle"
+        onClick={onHome}
+        aria-label="Alphabet Rings, back to cover"
+      >
+        ALPHABET RINGS
+      </button>
 
       <nav className="hdrNav" aria-label="Views">
         <button
@@ -60,7 +69,7 @@ export default function Header({ view, onChangeView }: Props) {
           onClick={() => onChangeView('keyboard')}
           aria-current={view === 'keyboard' ? 'page' : undefined}
         >
-          keyboard
+          type
         </button>
       </nav>
     </header>

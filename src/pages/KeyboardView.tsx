@@ -1,20 +1,32 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import LetterRing from '../components/LetterRing';
-import type { ImageLoadPriority } from '../lib/imageLoading';
+import { prefetchRingSides } from '../lib/imageLoading';
+
+/** Set to true to bring back the on-screen QWERTY keyboard. */
+const SHOW_ONSCREEN_KEYBOARD = false;
 
 const ROW1 = ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'] as const;
 const ROW2 = ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L'] as const;
 const ROW3 = ['Z', 'X', 'C', 'V', 'B', 'N', 'M'] as const;
 
-const KB_ROW_PRIORITY: Record<1 | 2 | 3, ImageLoadPriority> = {
-  1: { loading: 'eager', fetchPriority: 'high' },
-  2: { loading: 'eager', fetchPriority: 'auto' },
-  3: { loading: 'lazy', fetchPriority: 'low' },
+const REVEAL_STAGGER_MS = 70;
+const REVEAL_MAX_STAGGER_MS = 1200;
+
+/** MeltedMetal only draws A-Z and space. */
+function sanitize(value: string) {
+  return value.toUpperCase().replace(/[^A-Z ]/g, '');
+}
+
+type Reveal = {
+  /** Characters before this index were typed before the reveal and stagger in. */
+  staggerCount: number;
+  stepMs: number;
 };
 
 export default function KeyboardView() {
   const [word, setWord] = useState('');
-  const [compactWord, setCompactWord] = useState(false);
+  const [reveal, setReveal] = useState<Reveal | null>(null);
+  const stageRef = useRef<HTMLElement | null>(null);
   const wordBarRef = useRef<HTMLDivElement | null>(null);
   const wordCharsRef = useRef<HTMLDivElement | null>(null);
   const wordInputRef = useRef<HTMLInputElement | null>(null);
@@ -29,15 +41,56 @@ export default function KeyboardView() {
 
   const insertSpace = useCallback(() => appendChar(' '), [appendChar]);
 
+  const focusInput = useCallback(() => {
+    const input = wordInputRef.current;
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  }, []);
+
+  // Focusing during the tap that opened this view lets iOS show its keyboard.
+  useLayoutEffect(focusInput, [focusInput]);
+
   useEffect(() => {
-    const focusInput = () => wordInputRef.current?.focus();
     const frame = window.requestAnimationFrame(focusInput);
     const timeout = window.setTimeout(focusInput, 150);
     return () => {
       window.cancelAnimationFrame(frame);
       window.clearTimeout(timeout);
     };
+  }, [focusInput]);
+
+  const keepCaretVisible = useCallback(() => {
+    const bar = wordBarRef.current;
+    const caret = wordCharsRef.current?.lastElementChild;
+    if (!bar || !caret) return;
+    const barRect = bar.getBoundingClientRect();
+    const caretRect = caret.getBoundingClientRect();
+    const margin = 16;
+    if (caretRect.bottom + margin > barRect.bottom) {
+      bar.scrollTop += caretRect.bottom + margin - barRect.bottom;
+    } else if (caretRect.top - margin < barRect.top) {
+      bar.scrollTop -= barRect.top - (caretRect.top - margin);
+    }
   }, []);
+
+  // Fit the view to the area left visible above the phone's keyboard.
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const stage = stageRef.current;
+    if (!viewport || !stage) return;
+    const fit = () => {
+      stage.style.setProperty('--visibleHeight', `${viewport.height + viewport.offsetTop}px`);
+      keepCaretVisible();
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+    };
+  }, [keepCaretVisible]);
 
   const keepInputFocused = useCallback((e: React.PointerEvent) => {
     e.preventDefault();
@@ -45,65 +98,115 @@ export default function KeyboardView() {
 
   const onKeyClick = (kind: 'letter' | 'backspace' | 'space', payload?: string) => {
     if (kind === 'letter' && payload) appendChar(payload);
-    if (kind === 'backspace') backspace();
+    if (kind === 'backspace') {
+      backspace();
+      if (reveal && word.length <= reveal.staggerCount) {
+        setReveal({ ...reveal, staggerCount: Math.max(word.length - 1, 0) });
+      }
+    }
     if (kind === 'space') insertSpace();
-    wordInputRef.current?.focus();
+    focusInput();
   };
 
   const wordChars = useMemo(() => Array.from(word), [word]);
 
-  useEffect(() => {
-    const measureOverflow = () => {
-      const barEl = wordBarRef.current;
-      const charsEl = wordCharsRef.current;
-      if (!barEl || !charsEl) return;
-      const overflowing = charsEl.scrollHeight > barEl.clientHeight + 1;
-      setCompactWord(overflowing);
-    };
+  const isRevealed = reveal !== null;
 
-    // Start at full-size and only shrink after two rows overflow.
-    setCompactWord(false);
-    const frame = window.requestAnimationFrame(measureOverflow);
-    window.addEventListener('resize', measureOverflow);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener('resize', measureOverflow);
-    };
-  }, [word]);
+  useLayoutEffect(() => {
+    keepCaretVisible();
+  }, [word, keepCaretVisible]);
+
+  useLayoutEffect(() => {
+    // Show the start of the text so the reveal is seen from the beginning.
+    if (isRevealed && wordBarRef.current) wordBarRef.current.scrollTop = 0;
+  }, [isRevealed]);
+
+  useEffect(() => {
+    for (const ch of new Set(wordChars)) prefetchRingSides(ch, ['face']);
+  }, [wordChars]);
+
+  const hasLetters = /[A-Z]/.test(word);
+
+  const toggleReveal = () => {
+    if (reveal) {
+      setReveal(null);
+    } else {
+      setReveal({
+        staggerCount: word.length,
+        stepMs: Math.min(REVEAL_STAGGER_MS, REVEAL_MAX_STAGGER_MS / Math.max(word.length, 1)),
+      });
+    }
+    focusInput();
+  };
+
+  const onWordChange = (value: string) => {
+    const next = sanitize(value);
+    setWord(next);
+    // Deleted characters shouldn't replay the staggered delay when retyped.
+    setReveal((prev) =>
+      prev && next.length < prev.staggerCount ? { ...prev, staggerCount: next.length } : prev,
+    );
+  };
 
   return (
-    <section className="keyboardStage">
+    <section className="keyboardStage" ref={stageRef}>
       <div className="keyboardLayout">
+        <p className={`gridIntro typeHint ${word === '' ? 'gridIntro--visible' : ''}`}>
+          start typing
+        </p>
         <div className="wordAreaWrap">
-          <div
-            className={`wordBar ${compactWord ? 'wordBar--compact' : ''}`}
-            ref={wordBarRef}
-          >
-            <input
-              ref={wordInputRef}
-              type="text"
-              className="wordInput"
-              value={word}
-              onChange={(e) => setWord(e.target.value)}
-              autoCapitalize="characters"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              enterKeyHint="done"
-              aria-label="Type your word"
-            />
-            <div className="wordChars" aria-hidden="true" ref={wordCharsRef}>
-              {wordChars.map((ch, idx) => {
-                if (ch === ' ') {
-                  return <span key={idx} className="wordSpace" />;
-                }
-                return <LetterRing key={idx} letter={ch} side="face" variant="word" loading="eager" fetchPriority="auto" />;
-              })}
-              <span className="wordCaretInline" />
-            </div>
+          <input
+            ref={wordInputRef}
+            type="text"
+            className="wordInput"
+            value={word}
+            onChange={(e) => onWordChange(e.target.value)}
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="done"
+            aria-label="Type your word"
+          />
+          <div className="wordBar" ref={wordBarRef} onClick={focusInput}>
+            {reveal ? (
+              <div className="wordChars" aria-hidden="true" ref={wordCharsRef}>
+                {wordChars.map((ch, idx) => {
+                  if (ch === ' ') {
+                    return <span key={idx} className="wordSpace" />;
+                  }
+                  const delay = idx < reveal.staggerCount ? idx * reveal.stepMs : 0;
+                  return (
+                    <span key={idx} className="wordReveal" style={{ animationDelay: `${delay}ms` }}>
+                      <LetterRing letter={ch} side="face" variant="word" loading="eager" fetchPriority="high" />
+                    </span>
+                  );
+                })}
+                <span className="wordCaretInline" />
+              </div>
+            ) : (
+              <div className="wordChars wordChars--type" aria-hidden="true" ref={wordCharsRef}>
+                {word}
+                <span className="wordCaretInline" />
+              </div>
+            )}
           </div>
         </div>
 
+        <div className="revealBar">
+          <button
+            type="button"
+            className="revealBtn"
+            onPointerDown={keepInputFocused}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleReveal}
+            disabled={!reveal && !hasLetters}
+          >
+            {reveal ? 'back to type' : 'reveal rings'}
+          </button>
+        </div>
+
+        {SHOW_ONSCREEN_KEYBOARD && (
         <div className="keyboardKeys" aria-label="Keyboard">
           <div className="kbRow">
             {ROW1.map((k) => (
@@ -115,7 +218,9 @@ export default function KeyboardView() {
                 onClick={() => onKeyClick('letter', k)}
                 aria-label={`Key ${k}`}
               >
-                <LetterRing letter={k} side="face" variant="key" {...KB_ROW_PRIORITY[1]} />
+                <span className="kbGlyph" aria-hidden="true">
+                  <span>{k}</span>
+                </span>
               </button>
             ))}
           </div>
@@ -130,7 +235,9 @@ export default function KeyboardView() {
                 onClick={() => onKeyClick('letter', k)}
                 aria-label={`Key ${k}`}
               >
-                <LetterRing letter={k} side="face" variant="key" {...KB_ROW_PRIORITY[2]} />
+                <span className="kbGlyph" aria-hidden="true">
+                  <span>{k}</span>
+                </span>
               </button>
             ))}
             <button
@@ -182,7 +289,9 @@ export default function KeyboardView() {
                 onClick={() => onKeyClick('letter', k)}
                 aria-label={`Key ${k}`}
               >
-                <LetterRing letter={k} side="face" variant="key" {...KB_ROW_PRIORITY[3]} />
+                <span className="kbGlyph" aria-hidden="true">
+                  <span>{k}</span>
+                </span>
               </button>
             ))}
           </div>
@@ -199,6 +308,7 @@ export default function KeyboardView() {
             </button>
           </div>
         </div>
+        )}
       </div>
     </section>
   );

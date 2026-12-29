@@ -13,9 +13,11 @@ function buildAlphabetLetters() {
 
 type Props = {
   columns: GridColumns;
+  /** The demo plays as soon as this turns true, when the images reach full color. */
+  demoReady: boolean;
 };
 
-export default function GridView({ columns }: Props) {
+export default function GridView({ columns, demoReady }: Props) {
   const letters = useMemo(() => buildAlphabetLetters(), []);
   const [demoActive, setDemoActive] = useState(() => !hasSeenGridDemo());
 
@@ -47,7 +49,7 @@ export default function GridView({ columns }: Props) {
         <div className={`gridContainer ${colClass}`}>
           {letters.map((letter, index) =>
             letter === 'A' ? (
-              <GridADemoTile key={letter} active={demoActive} />
+              <GridADemoTile key={letter} active={demoActive} ready={demoReady} />
             ) : (
               <button
                 key={letter}

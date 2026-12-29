@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  GRID_DEMO_DELAY_MS,
   GRID_DEMO_PHASE_SEQUENCE,
   GRID_DEMO_STEP_MS,
   type GridDemoPhase,
@@ -82,21 +81,17 @@ function GridADemoActive() {
   );
 }
 
-type DemoPhase = 'waiting' | 'playing';
-
 type Props = {
   active: boolean;
+  /** The demo waits for this and stops again if it turns false. */
+  ready: boolean;
 };
 
-export default function GridADemoTile({ active }: Props) {
-  const [phase, setPhase] = useState<DemoPhase>('waiting');
+export default function GridADemoTile({ active, ready }: Props) {
   const [imagesReady, setImagesReady] = useState(false);
 
   useEffect(() => {
-    if (!active) {
-      setPhase('waiting');
-      return;
-    }
+    if (!active) return;
     let cancelled = false;
     loadRingSides('A').then(() => {
       if (!cancelled) setImagesReady(true);
@@ -106,13 +101,6 @@ export default function GridADemoTile({ active }: Props) {
     };
   }, [active]);
 
-  useEffect(() => {
-    if (!active || phase !== 'waiting' || !imagesReady) return;
-    const id = window.setTimeout(() => setPhase('playing'), GRID_DEMO_DELAY_MS);
-    return () => window.clearTimeout(id);
-  }, [active, phase, imagesReady]);
-
-  if (!active) return <NormalATile />;
-  if (phase === 'waiting') return <NormalATile />;
+  if (!active || !ready || !imagesReady) return <NormalATile />;
   return <GridADemoActive />;
 }

@@ -70,8 +70,7 @@ export const GRID_DEMO_PHASE_SEQUENCE: GridDemoPhase[] = [
   { cursor: 'mid', image: 'mid', grabbing: false },
 ];
 
-export const GRID_DEMO_STEP_MS = 650;
-export const GRID_DEMO_DELAY_MS = 2000;
+export const GRID_DEMO_STEP_MS = 325;
 export const GRID_DEMO_SEEN_KEY = 'beaded_grid_a_demo_seen';
 
 export function markGridDemoSeen() {

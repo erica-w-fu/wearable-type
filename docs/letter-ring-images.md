@@ -1,13 +1,13 @@
 # Letter ring images
 
-Static assets for alphabet letter rings live under `public/lettersToned/`. Vite serves them at `/lettersToned/...` in the app.
+Static assets for alphabet letter rings live under `public/lettersFinal/`. Vite serves them at `/lettersFinal/...` in the app.
 
 ## Folder layout
 
 Each letter **A–Z** has its own directory with exactly three orientation images:
 
 ```text
-public/lettersToned/
+public/lettersFinal/
   A/
     face.jpg    # letter facing the viewer (default)
     ccw.jpg     # ring rotated 90° counter-clockwise
@@ -40,13 +40,13 @@ Images are **JPEG** with the `.jpg` extension. Keep naming lowercase (`face.jpg`
 ## URL pattern
 
 ```text
-/lettersToned/{LETTER}/{side}.jpg
+/lettersFinal/{LETTER}/{side}.jpg
 ```
 
 Examples:
 
-- `public/lettersToned/A/face.jpg` → `/lettersToned/A/face.jpg`
-- `public/lettersToned/R/cw.jpg` → `/lettersToned/R/cw.jpg`
+- `public/lettersFinal/A/face.jpg` → `/lettersFinal/A/face.jpg`
+- `public/lettersFinal/R/cw.jpg` → `/lettersFinal/R/cw.jpg`
 
 ## Code
 
@@ -58,7 +58,7 @@ Examples:
 ```ts
 import { ringImageUrl, type RingSide } from '../lib/ringImages';
 
-const src = ringImageUrl('A', 'face'); // "/lettersToned/A/face.jpg"
+const src = ringImageUrl('A', 'face'); // "/lettersFinal/A/face.jpg"
 ```
 
 ```tsx
@@ -82,12 +82,12 @@ const side = ringSideAtIndex(rotationIndex); // face → ccw → cw → face …
 
 ## Incomplete assets
 
-Not every letter has all three files yet. The app still requests the URL for any A–Z letter; if the file is missing, the image fails to load and `LetterRing` shows the same text placeholder as before.
+Every letter currently has all three files. The app still requests the URL for any A–Z letter; if the file is missing, the image fails to load and `LetterRing` shows the same text placeholder as before.
 
 When adding assets, prefer completing all three sides for a letter in one go so rotation stays consistent.
 
 ## Checklist for new letters
 
-1. Create `public/lettersToned/{LETTER}/`.
+1. Create `public/lettersFinal/{LETTER}/`.
 2. Add `face.jpg`, `ccw.jpg`, and `cw.jpg` (same dimensions and framing as siblings).
 3. No code changes required if filenames match this doc.
