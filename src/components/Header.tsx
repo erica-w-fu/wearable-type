@@ -65,7 +65,7 @@ export default function Header({ view, visible, onChangeView, onHome }: Props) {
         </button>
         <button
           type="button"
-          className={`hdrTab ${view === 'keyboard' ? 'hdrTab--active' : ''}`}
+          className="hdrTab"
           onClick={() => onChangeView('keyboard')}
           aria-current={view === 'keyboard' ? 'page' : undefined}
         >

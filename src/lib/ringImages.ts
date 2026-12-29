@@ -3,9 +3,15 @@ export type RingSide = (typeof RING_SIDES)[number];
 
 const IMAGE_EXT = '.jpg';
 
+/** Sides without a real photo yet; these show the "unavailable" tile instead. */
+const UNAVAILABLE_SIDES: Partial<Record<string, readonly RingSide[]>> = {
+  V: ['ccw', 'cw'],
+};
+
 export function ringImageUrl(letter: string, side: RingSide = 'face'): string | null {
   const normalized = letter.toUpperCase();
   if (!/^[A-Z]$/.test(normalized)) return null;
+  if (UNAVAILABLE_SIDES[normalized]?.includes(side)) return null;
   return `${import.meta.env.BASE_URL}lettersFinal/${normalized}/${side}${IMAGE_EXT}`;
 }
 

@@ -87,7 +87,8 @@ body {
 }
 
 .hdrTitle {
-  padding: 6px 0;
+  min-height: 32px;
+  padding: 0;
   margin: 0;
   border: 0;
   background: transparent;
@@ -119,11 +120,9 @@ body {
 
   .hdr .hdrNav {
     flex-wrap: nowrap;
-    gap: 0;
-  }
-
-  .hdr .hdrTab:not(.hdrTab--icon) {
-    padding: 6px 4px;
+    gap: 4px;
+    /* Lets the last button's padding extend past the text without shifting it inward. */
+    margin-right: -6px;
   }
 }
 
@@ -137,7 +136,9 @@ body {
 }
 
 .hdrTab {
-  padding: 6px 10px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 10px;
   margin: 0;
   border: 0;
   background: transparent;
@@ -153,18 +154,10 @@ body {
   color: var(--text);
 }
 
-.hdrTab--active {
+.hdrTab[aria-current],
+.hdrTab[aria-current]:hover {
   color: var(--accent);
-}
-
-.hdrTab:disabled {
-  color: var(--accent);
-  opacity: 0.65;
   cursor: default;
-}
-
-.hdrTab:disabled:hover {
-  color: var(--accent);
 }
 
 .hdrTab:focus-visible {
@@ -178,6 +171,11 @@ body {
   width: 32px;
   height: 32px;
   padding: 0;
+}
+
+/* Optical fix: equal gaps make the - and + look closer together than the + and "type". */
+.hdrTab--icon:first-child {
+  margin-right: 4px;
 }
 
 .hdrTabIcon {
@@ -215,6 +213,13 @@ body {
   grid-template-rows: 1fr auto 1fr;
   justify-items: center;
   text-align: center;
+}
+
+@media (max-width: 699px) {
+  .hero {
+    /* Sits the title in the upper part of the screen; the grid starts higher to match (see App). */
+    grid-template-rows: 1fr auto 2.5fr;
+  }
 }
 
 .heroTitle {
@@ -628,7 +633,7 @@ body {
 }
 
 .ringTile--placeholder {
-  background: #1f1f1f;
+  background: var(--bg);
 }
 
 .ringTile--placeholder .ringTile__text {
@@ -970,7 +975,7 @@ body {
 
 /* Keyboard placeholders should match grid placeholders. */
 .keyboardLayout .ringTile--placeholder {
-  background: #1f1f1f;
+  background: var(--bg);
 }
 
 .keyboardLayout .ringTile--placeholder .ringTile__text {

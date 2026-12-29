@@ -12,6 +12,8 @@ export type ViewMode = 'small' | 'large' | 'keyboard';
 const INTRO_HEIGHT = 40;
 /** Share of the first tile visible at the start. Rings begin about 40% down each photo. */
 const GRID_PEEK_RATIO = 0.22;
+/** On mobile the cover sits higher, so the grid starts this far down the screen instead. */
+const MOBILE_GRID_START_RATIO = 0.75;
 /** The grid holds still for this share of a viewport of scrolling. */
 const GRID_HOLD_RATIO = 0.4;
 /** The grid then averages this fraction of the scroll speed until it meets the instructions. */
@@ -118,7 +120,9 @@ export default function App() {
     const introTop = (viewportHeight - INTRO_HEIGHT) / 2;
     const gap = tile.getBoundingClientRect().top - anchor.getBoundingClientRect().top;
     const line = introTop + INTRO_HEIGHT + gap;
-    const start = viewportHeight - tileSize * GRID_PEEK_RATIO;
+    const start = isDesktop
+      ? viewportHeight - tileSize * GRID_PEEK_RATIO
+      : viewportHeight * MOBILE_GRID_START_RATIO;
     const travel = Math.max(start - line, 1);
     // Reveal once the cover tagline has scrolled off the top.
     const reveal = Math.max(0, tagline.getBoundingClientRect().bottom + window.scrollY);
@@ -188,7 +192,7 @@ export default function App() {
       animationsRef.current[firstFade] = fadeTile(next);
     });
     tileObserverRef.current.observe(container, { childList: true });
-  }, [clearAnimations]);
+  }, [clearAnimations, isDesktop]);
 
   const update = useCallback(() => {
     const intro = introRef.current;

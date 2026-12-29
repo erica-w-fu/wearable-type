@@ -34,7 +34,7 @@ type DragSession = {
   target: HTMLDivElement;
 };
 
-const COMING_SOON_TEXT = 'coming soon';
+const UNAVAILABLE_TEXT = 'unavailable';
 
 function isAlphabetLetter(letter: string) {
   return /^[A-Z]$/.test(letter);
@@ -283,7 +283,8 @@ export default function LetterRing({
     ? isAlphabetLetter(normalized) && hasLoadableRingImage(normalized, failedSides)
     : Boolean(singleSrc) && !failedSides.has(side) && isAlphabetLetter(normalized);
 
-  const sideSettled = (ringSide: RingSide) => loadedSides.has(ringSide) || failedSides.has(ringSide);
+  const sideSettled = (ringSide: RingSide) =>
+    loadedSides.has(ringSide) || failedSides.has(ringSide) || !ringImageUrl(normalized, ringSide);
 
   const showTurnPlaceholder =
     isGridVariant &&
@@ -292,8 +293,7 @@ export default function LetterRing({
     sideSettled(activeGridSide) &&
     !loadedSides.has(activeGridSide);
 
-  const showComingSoon = normalized !== '' && (!showImage || showTurnPlaceholder);
-  const isPlaceholder = showComingSoon;
+  const isPlaceholder = normalized !== '' && (!showImage || showTurnPlaceholder);
   const isGrabbing =
     isGridVariant && (isDemo ? activeStrip !== 'mid' : gridDragCommitted);
 
@@ -351,9 +351,9 @@ export default function LetterRing({
       onPointerDown={isDemo ? undefined : onPointerDownGrid}
       onPointerEnter={isDemo ? undefined : onPointerEnterGrid}
     >
-      {normalized === '' ? null : showComingSoon ? (
+      {normalized === '' ? null : isPlaceholder ? (
         <div className="ringTile__text" aria-hidden="true">
-          {COMING_SOON_TEXT}
+          {UNAVAILABLE_TEXT}
         </div>
       ) : isGridVariant ? (
         renderGridStack()
