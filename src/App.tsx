@@ -1,5 +1,6 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import ControlRow from './components/ControlRow.tsx';
 import Header from './components/Header.tsx';
 import Hero from './components/Hero.tsx';
 import { useMediaQuery } from './hooks/useMediaQuery.ts';
@@ -9,26 +10,27 @@ import KeyboardView from './pages/KeyboardView.tsx';
 
 export type ViewMode = 'small' | 'large' | 'keyboard';
 
-const INTRO_HEIGHT = 40;
-/** Share of the first tile visible at the start. Rings begin about 40% down each photo. */
+/** Pointer travel beyond this makes a press a drag instead of a click. */
+const CLICK_SLOP_PX = 8;
+/** Share of the first tile's height visible at the start. Rings begin about 40% down each photo. */
 const GRID_PEEK_RATIO = 0.22;
 /** On mobile the cover sits higher, so the grid starts this far down the screen instead. */
 const MOBILE_GRID_START_RATIO = 0.75;
 /** The grid holds still for this share of a viewport of scrolling. */
 const GRID_HOLD_RATIO = 0.4;
-/** The grid then averages this fraction of the scroll speed until it meets the instructions. */
-const GRID_SPEED = 0.38;
+/** The grid then averages this fraction of the scroll speed until it meets the control row. */
+const GRID_SPEED = 0.5;
 /** Shares of the moving phase spent easing out of the hold and into full speed. */
 const EASE_IN = 0.2;
 const EASE_OUT = 0.35;
-/** Minimum scroll, as a share of a viewport, between the instructions appearing and the grid meeting them. */
+/** Minimum scroll, as a share of a viewport, between the control row appearing and the grid meeting it. */
 const MIN_WAIT_RATIO = 0.5;
 /** How far black is lifted toward white at the start, so the tiles read as gray boxes. */
 const START_LIFT = 0.2;
 const KEYFRAME_STEPS = 60;
 
 type ScrollIntent = 'top' | 'grid' | 'keep';
-/** `reveal` is where the instructions appear; `distance` is where the grid meets them. */
+/** `reveal` is where the control row appears; `distance` is where the grid meets it. */
 type ScrollLayout = { reveal: number; distance: number; hold: number; travel: number; parallax: boolean };
 
 /** Area under a smoothstep ramp from 0 to x. */
@@ -66,8 +68,8 @@ function offsetAt(layout: ScrollLayout, y: number) {
   return y - layout.distance + layout.travel * (1 - progressAt(layout, y));
 }
 
-/** Vertical offset that holds the instructions still until the grid meets them. */
-function introOffsetAt(layout: ScrollLayout, y: number) {
+/** Vertical offset that holds the control row still until the grid meets it. */
+function rowOffsetAt(layout: ScrollLayout, y: number) {
   return Math.min(0, y - layout.distance);
 }
 
@@ -84,19 +86,18 @@ function prefersReducedMotion() {
 
 export default function App() {
   const [view, setView] = useState<ViewMode>('small');
-  const [introShown, setIntroShown] = useState(false);
+  const [rowShown, setRowShown] = useState(false);
   const [gridReached, setGridReached] = useState(false);
+  const [turned, setTurned] = useState(false);
   const isDesktop = useMediaQuery(DESKTOP_BREAKPOINT);
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const introRef = useRef<HTMLParagraphElement | null>(null);
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  const pressRef = useRef<{ x: number; y: number } | null>(null);
   const gridAnchorRef = useRef<HTMLDivElement | null>(null);
   const layoutRef = useRef<ScrollLayout>({ reveal: 1, distance: 1, hold: 0, travel: 1, parallax: false });
   const animationsRef = useRef<Animation[]>([]);
-  const tileObserverRef = useRef<MutationObserver | null>(null);
 
   const clearAnimations = useCallback(() => {
-    tileObserverRef.current?.disconnect();
-    tileObserverRef.current = null;
     animationsRef.current.forEach((a) => a.cancel());
     animationsRef.current = [];
   }, []);
@@ -107,21 +108,19 @@ export default function App() {
 
   const computeLayout = useCallback(() => {
     const track = trackRef.current;
-    const intro = introRef.current;
+    const row = rowRef.current;
     const anchor = gridAnchorRef.current;
     const tile = anchor?.querySelector<HTMLElement>('.gridItem');
     const tagline = document.querySelector<HTMLElement>('.heroTagline');
     const probe = document.querySelector<HTMLElement>('.viewportProbe');
-    if (!track || !intro || !anchor || !tile || !tagline || !probe) return;
+    if (!track || !row || !anchor || !tile || !tagline || !probe) return;
 
     const viewportHeight = probe.offsetHeight || window.innerHeight;
-    const tileSize = tile.offsetWidth;
-    // The instructions wait centered on the screen; the grid rises to sit just below them.
-    const introTop = (viewportHeight - INTRO_HEIGHT) / 2;
+    // The control row waits at the top of the screen; the grid rises to sit just below it.
     const gap = tile.getBoundingClientRect().top - anchor.getBoundingClientRect().top;
-    const line = introTop + INTRO_HEIGHT + gap;
+    const line = row.offsetHeight + gap;
     const start = isDesktop
-      ? viewportHeight - tileSize * GRID_PEEK_RATIO
+      ? viewportHeight - tile.offsetHeight * GRID_PEEK_RATIO
       : viewportHeight * MOBILE_GRID_START_RATIO;
     const travel = Math.max(start - line, 1);
     // Reveal once the cover tagline has scrolled off the top.
@@ -136,7 +135,7 @@ export default function App() {
     }
 
     const trackTop = track.getBoundingClientRect().top + window.scrollY;
-    track.style.setProperty('--gridLag', `${Math.max(0, distance + introTop - trackTop)}px`);
+    track.style.setProperty('--gridLag', `${Math.max(0, distance - trackTop)}px`);
     const layout = { reveal, distance, hold, travel, parallax };
     layoutRef.current = layout;
 
@@ -154,8 +153,8 @@ export default function App() {
     } as KeyframeAnimationOptions;
 
     animationsRef.current.push(
-      intro.animate(
-        [0, distance].map((y) => ({ transform: `translate3d(0, ${introOffsetAt(layout, y)}px, 0)` })),
+      row.animate(
+        [0, distance].map((y) => ({ transform: `translate3d(0, ${rowOffsetAt(layout, y)}px, 0)` })),
         timing,
       ),
     );
@@ -178,26 +177,13 @@ export default function App() {
     }));
     const fadeTile = (item: Element) => item.animate(fade, { ...timing, pseudoElement: '::before' });
     const tiles = Array.from(anchor.querySelectorAll('.gridItem')).slice(0, 12);
-    const firstFade = animationsRef.current.length;
     animationsRef.current.push(...tiles.map(fadeTile));
-
-    // The A demo swaps its tile element, so move the fade onto the replacement.
-    const container = tiles[0]?.parentElement;
-    if (!container) return;
-    tileObserverRef.current = new MutationObserver(() => {
-      const next = container.firstElementChild;
-      if (!next || next === tiles[0]) return;
-      tiles[0] = next;
-      animationsRef.current[firstFade]?.cancel();
-      animationsRef.current[firstFade] = fadeTile(next);
-    });
-    tileObserverRef.current.observe(container, { childList: true });
   }, [clearAnimations, isDesktop]);
 
   const update = useCallback(() => {
-    const intro = introRef.current;
+    const row = rowRef.current;
     const anchor = gridAnchorRef.current;
-    if (!intro || !anchor) return;
+    if (!row || !anchor) return;
 
     const layout = layoutRef.current;
     const y = Math.max(0, window.scrollY);
@@ -208,15 +194,15 @@ export default function App() {
       const moving = y < layout.distance;
       const offset = moving && layout.parallax ? offsetAt(layout, y) : 0;
       anchor.style.transform = offset ? `translate3d(0, ${offset}px, 0)` : '';
-      const introOffset = introOffsetAt(layout, y);
-      intro.style.transform = introOffset ? `translate3d(0, ${introOffset}px, 0)` : '';
+      const rowOffset = rowOffsetAt(layout, y);
+      row.style.transform = rowOffset ? `translate3d(0, ${rowOffset}px, 0)` : '';
       const lift = moving ? START_LIFT * (1 - progressAt(layout, y)) : 0;
       anchor.style.setProperty('--gridLift', lift.toFixed(3));
     }
 
     if (shown !== shownRef.current) {
       shownRef.current = shown;
-      setIntroShown(shown);
+      setRowShown(shown);
     }
 
     if (reached !== reachedRef.current) {
@@ -239,6 +225,19 @@ export default function App() {
     },
     [view],
   );
+
+  /** Until the grid has arrived, its tiles act as a shortcut to it. */
+  const onGridClick = useCallback((e: React.MouseEvent) => {
+    if (!(e.target as Element).closest('.gridItem')) return;
+    const landing = Math.ceil(layoutRef.current.distance);
+    if (window.scrollY >= landing - 2) return;
+    // Keyboard clicks have no pointer position to compare.
+    const press = e.detail > 0 ? pressRef.current : null;
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > CLICK_SLOP_PX) return;
+    window.scrollTo({ top: landing, behavior: 'instant' });
+  }, []);
+
+  const onTurn = useCallback(() => setTurned(true), []);
 
   const onHome = useCallback(() => {
     if (view === 'keyboard') {
@@ -271,7 +270,7 @@ export default function App() {
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', relayout);
     const observer = new ResizeObserver(relayout);
-    document.querySelectorAll('.hero, .heroTagline, .viewportProbe').forEach((el) => observer.observe(el));
+    document.querySelectorAll('.hero, .heroTagline, .viewportProbe, .controlRow').forEach((el) => observer.observe(el));
     return () => {
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', relayout);
@@ -288,9 +287,7 @@ export default function App() {
   return (
     <div className="appRoot">
       <Header
-        view={view}
-        visible={view === 'keyboard' || introShown}
-        onChangeView={onChangeView}
+        visible={view === 'keyboard' || rowShown}
         onHome={onHome}
       />
 
@@ -301,17 +298,51 @@ export default function App() {
             <Hero />
             <div className="gridTrack" ref={trackRef}>
               <div className="gridLayer">
-                <p ref={introRef} className={`gridIntro ${introShown ? 'gridIntro--visible' : ''}`}>
-                  turn each letter to see the intersections
-                </p>
-                <div className="gridAnchor" ref={gridAnchorRef}>
-                  <GridView columns={gridColumns} demoReady={gridReached} />
+                <ControlRow
+                  ref={rowRef}
+                  active="rings"
+                  hint="turn each letter to see the intersections"
+                  hintVisible={!turned}
+                  visible={rowShown}
+                  onShowRings={() => onChangeView(lastGridViewRef.current)}
+                  onShowType={() => onChangeView('keyboard')}
+                >
+                  <button
+                    type="button"
+                    className="ctrlBtn ctrlBtn--square"
+                    onClick={() => onChangeView('small')}
+                    aria-label="Smaller grid"
+                    aria-pressed={view === 'small'}
+                  >
+                    –
+                  </button>
+                  <button
+                    type="button"
+                    className="ctrlBtn ctrlBtn--square"
+                    onClick={() => onChangeView('large')}
+                    aria-label="Larger grid"
+                    aria-pressed={view === 'large'}
+                  >
+                    +
+                  </button>
+                </ControlRow>
+                <div
+                  className={`gridAnchor ${gridReached ? '' : 'gridAnchor--cover'}`}
+                  ref={gridAnchorRef}
+                  onPointerDownCapture={(e) => {
+                    pressRef.current = { x: e.clientX, y: e.clientY };
+                  }}
+                  onClick={onGridClick}
+                >
+                  <GridView columns={gridColumns} demoReady={rowShown} turned={turned} onTurn={onTurn} />
                 </div>
               </div>
             </div>
           </>
         )}
-        {view === 'keyboard' && <KeyboardView />}
+        {view === 'keyboard' && (
+          <KeyboardView onShowRings={() => onChangeView(lastGridViewRef.current)} />
+        )}
       </main>
     </div>
   );

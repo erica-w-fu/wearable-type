@@ -12,11 +12,33 @@
   --panel: #111;
   --ringGrey: #d9d9d9;
   --border: #000;
-  --accent: #c49bff;
+  --accent: #bd87ff;
   --space-unit: 2px;
   --body-font: 'Cossette Texte', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --display-font: 'MeltedMetal', ui-sans-serif, system-ui, sans-serif;
-  --hdrHeight: 64px;
+  /* Sizes from the 1728px design; the smaller set below covers phones and narrow windows. */
+  --pageMax: 1728px;
+  --pageMargin: 90px;
+  --gridGap: 23px;
+  --rowTop: 24px;
+  --rowToGrid: 20px;
+  /* Matches the cover tagline; the buttons keep the design's proportions to it. */
+  --ctrlFont: 14px;
+  --ctrlSize: 30px;
+  /* The title floats over the bottom of the page. */
+  --titleFont: var(--ctrlFont);
+  --titleBottom: max(24px, env(safe-area-inset-bottom));
+  --titleSpace: calc(32px + 2 * var(--titleBottom));
+}
+
+@media (max-width: 959px) {
+  :root {
+    --pageMargin: 16px;
+    --gridGap: 8px;
+    --rowTop: 12px;
+    --rowToGrid: 8px;
+    --titleBottom: max(16px, env(safe-area-inset-bottom));
+  }
 }
 
 @media (max-width: 1024px) {
@@ -62,31 +84,25 @@ body {
 
 .hdr {
   position: fixed;
-  top: 0;
+  bottom: var(--titleBottom);
   left: 0;
   right: 0;
   z-index: 10;
-  max-width: 1200px;
-  margin: 0 auto;
-  min-height: var(--hdrHeight);
-  padding: 12px 16px;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  background: var(--bg);
+  justify-content: center;
+  /* Only the title itself takes clicks, so rings beside it can still be turned. */
+  pointer-events: none;
   transition: opacity 0.7s ease, visibility 0s;
 }
 
 .hdr--hidden {
   opacity: 0;
   visibility: hidden;
-  pointer-events: none;
   transition: opacity 0.7s ease, visibility 0s 0.7s;
 }
 
 .hdrTitle {
+  pointer-events: auto;
   min-height: 32px;
   padding: 0;
   margin: 0;
@@ -95,105 +111,126 @@ body {
   font-family: var(--display-font);
   font-weight: 400;
   font-synthesis: none;
-  font-size: 22px;
-  line-height: 1;
+  font-size: var(--titleFont);
+  line-height: 1.2;
   white-space: nowrap;
   color: #fff;
   cursor: pointer;
 }
 
-.hdrTitle:focus-visible {
-  outline: 2px solid rgba(196, 155, 255, 0.6);
-  outline-offset: 4px;
+.hdrTitle:focus-visible,
+.ctrlBtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
-@media (max-width: 699px) {
-  .hdr {
-    padding: 12px 10px;
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-
-  .hdrTitle {
-    font-size: clamp(10px, 3.3vw, 18px);
-  }
-
-  .hdr .hdrNav {
-    flex-wrap: nowrap;
-    gap: 4px;
-    /* Lets the last button's padding extend past the text without shifting it inward. */
-    margin-right: -6px;
-  }
-}
-
-.hdrNav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px 12px;
-  max-width: 100%;
-}
-
-.hdrTab {
-  min-width: 32px;
-  min-height: 32px;
-  padding: 0 10px;
-  margin: 0;
-  border: 0;
-  background: transparent;
-  color: #9a9a9a;
-  font-size: 13px;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-  border-radius: 4px;
-  font-family: inherit;
-}
-
-.hdrTab:hover {
-  color: var(--text);
-}
-
-.hdrTab[aria-current],
-.hdrTab[aria-current]:hover {
-  color: var(--accent);
-  cursor: default;
-}
-
-.hdrTab:focus-visible {
-  outline: 2px solid rgba(196, 155, 255, 0.6);
-  outline-offset: 2px;
-}
-
-.hdrTab--icon {
+/* View toggle, hint, and view-specific controls */
+.controlRow {
   display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 24px;
+  padding-top: var(--rowTop);
+  padding-bottom: 23px;
+  background: var(--bg);
+  transition: opacity 0.7s ease, visibility 0s;
+}
+
+.controlRow--hidden {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.7s ease, visibility 0s 0.7s;
+}
+
+.controlRow__left,
+.controlRow__right {
+  display: flex;
+}
+
+.controlRow__right {
+  justify-content: flex-end;
+}
+
+.controlRow__hint {
+  margin: 0;
+  font-size: var(--ctrlFont);
+  line-height: 1.2;
+  text-align: center;
+  color: var(--accent);
+  transition: opacity 0.7s ease;
+}
+
+.controlRow__hint--hidden {
+  opacity: 0;
+}
+
+@media (max-width: 959px) {
+  .controlRow {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* Pins the buttons to the top, so they stay put however many lines the hint takes. */
+    align-items: start;
+    column-gap: 12px;
+    padding-bottom: 8px;
+  }
+
+  .controlRow__hint {
+    display: grid;
+    align-content: center;
+    min-height: var(--ctrlSize);
+    /* Two lines are about as tall as the buttons. */
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+}
+
+.ctrlBtn {
+  height: var(--ctrlSize);
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid #fff;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font-size: var(--ctrlFont);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ctrlBtn:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.ctrlBtn--square {
+  width: var(--ctrlSize);
   padding: 0;
 }
 
-/* Optical fix: equal gaps make the - and + look closer together than the + and "type". */
-.hdrTab--icon:first-child {
-  margin-right: 4px;
+.ctrlBtn[aria-current],
+.ctrlBtn[aria-pressed='true'] {
+  background: #fff;
+  color: #000;
 }
 
-.hdrTabIcon {
-  width: 18px;
-  height: 18px;
-  display: block;
+.ctrlBtn[aria-current],
+.ctrlBtn[aria-pressed='true'] {
+  cursor: default;
+}
+
+.ctrlBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .appMain {
   position: relative;
   container-type: inline-size;
-  padding: var(--space-unit);
 }
 
 .appMain--keyboard {
-  max-width: 1200px;
+  max-width: var(--pageMax);
   margin: 0 auto;
-  padding-top: calc(var(--hdrHeight) + var(--space-unit));
 }
 
 /* Cover */
@@ -255,13 +292,47 @@ body {
 
 .heroGlyph {
   display: block;
+  position: relative;
   pointer-events: none;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  /* Screen drops the photo's black background, so it doesn't cover nearby letters. */
+  mix-blend-mode: screen;
+  will-change: transform;
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.heroChar,
+.heroPhoto {
+  will-change: opacity;
+  transition: opacity 0.3s ease-in-out;
 }
 
 /* Glyphs are 0.69em tall: this lift is 9/10 of that and overlaps the line above by a third. */
 .heroLetter--lifted .heroGlyph {
   transform: translateY(-0.62em);
+}
+
+.heroPhoto {
+  position: absolute;
+  /* The ring fills two thirds of its photo, which makes it about as wide as a letter. */
+  width: 1.5em;
+  height: 1.5em;
+  max-width: none;
+  left: 50%;
+  top: 0.45em;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  mask-image: radial-gradient(closest-side, #000 78%, transparent);
+}
+
+/* The ring fades in on the way up and is fully there just before the top. */
+.heroLetter--lifted .heroGlyph--ready .heroPhoto {
+  opacity: 1;
+  transition-delay: 0.08s;
+}
+
+.heroLetter--lifted .heroGlyph--ready .heroChar {
+  opacity: 0;
+  transition-delay: 0.08s;
 }
 
 .heroTagline {
@@ -307,8 +378,10 @@ body {
 }
 
 .gridLayer {
-  max-width: calc(1200px - 2 * var(--space-unit));
+  max-width: var(--pageMax);
   margin: 0 auto;
+  /* Lets the last row scroll clear of the title. */
+  padding: 0 var(--pageMargin) var(--titleSpace);
 }
 
 /* Keeps the grid's top margin inside, so moving it doesn't shift the layout. */
@@ -316,37 +389,27 @@ body {
   display: flow-root;
 }
 
-.gridLayer .gridIntro {
-  pointer-events: none;
+/* Held at the top of the screen by App until the grid arrives, then sticks there. */
+.gridLayer .controlRow {
+  position: sticky;
+  top: 0;
+  z-index: 5;
 }
 
-.gridIntro {
-  margin: 0;
-  height: 40px;
-  padding: 0 16px;
-  display: flex;
-  align-items: center;
-  font-size: 14px;
-  color: var(--accent);
-  opacity: 0;
-  transition: opacity 0.7s ease;
-}
-
-.gridIntro--visible {
-  opacity: 1;
-}
-
-@media (max-width: 699px) {
-  .gridIntro {
-    padding: 0 10px;
-  }
+/* Before the grid arrives, its tiles are a shortcut to it. */
+.gridAnchor--cover .ringTile--grid:not(.ringTile--grabbing) {
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .hdr,
   .hdr--hidden,
+  .controlRow,
+  .controlRow--hidden,
+  .controlRow__hint,
   .heroGlyph,
-  .gridIntro {
+  .heroChar,
+  .heroPhoto {
     transition: none;
   }
 }
@@ -355,11 +418,6 @@ body {
 .gridStage {
   width: 100%;
   overscroll-behavior: contain;
-}
-
-.gridDemoWrap {
-  position: relative;
-  width: 100%;
 }
 
 .gridDemoCursor {
@@ -428,10 +486,6 @@ body {
   transform: translate(-35%, -20%) scale(1);
 }
 
-.ringTile--demo {
-  pointer-events: none;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .gridDemoCursor {
     transition: none;
@@ -439,21 +493,21 @@ body {
 }
 
 .gridContainer {
-  margin-top: var(--space-unit);
+  margin-top: var(--rowToGrid);
   display: grid;
-  gap: var(--space-unit);
+  gap: var(--gridGap);
 }
 
 .gridContainer--cols1 {
-  grid-template-columns: repeat(1, 1fr);
+  grid-template-columns: repeat(1, minmax(0, 1fr));
 }
 
 .gridContainer--cols2 {
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .gridContainer--cols4 {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .gridItem {
@@ -461,15 +515,13 @@ body {
   padding: 0;
   background: transparent;
   touch-action: pan-y;
+  /* Keeps focused tiles clear of the control row and title. */
+  scroll-margin: 90px 0 var(--titleSpace);
 }
 
 .gridStage .gridItem {
   perspective: 720px;
   perspective-origin: center center;
-}
-
-.gridItem--demo {
-  touch-action: pan-y;
 }
 
 /* Posed reference photos */
@@ -521,6 +573,7 @@ body {
 
 .ringTile--grid {
   position: relative;
+  aspect-ratio: 3 / 2;
   transform-style: preserve-3d;
   transition: transform 0.14s ease-out;
   cursor: grab;
@@ -656,7 +709,10 @@ body {
 /* Keyboard view */
 .keyboardStage {
   width: 100%;
-  height: calc(var(--visibleHeight, 100dvh) - var(--hdrHeight) - 2 * var(--space-unit));
+  height: var(--visibleHeight, 100dvh);
+  /* Keeps text clear of the title, except while a phone's keyboard covers the title anyway. */
+  padding: 0 var(--pageMargin)
+    max(0px, var(--titleSpace) - (100dvh - var(--visibleHeight, 100dvh)));
   display: flex;
   justify-content: center;
 }
@@ -666,7 +722,7 @@ body {
   height: 100%;
   display: flex;
   flex-direction: column;
-  max-width: 1200px;
+  min-width: 0;
   --kbKeySize: clamp(26px, 19vw, 56px);
   --kbRingImgZoom: 2;
   --kbRingImgShiftY: -4%;
@@ -683,7 +739,7 @@ body {
   }
 }
 
-.typeHint {
+.keyboardLayout .controlRow {
   flex: none;
 }
 
@@ -699,7 +755,7 @@ body {
   height: 100%;
   border: 0;
   background: transparent;
-  padding: 8px 14px 16px;
+  padding: 17px 0 16px;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -707,9 +763,9 @@ body {
   cursor: text;
 }
 
-@media (max-width: 699px) {
+@media (max-width: 959px) {
   .wordBar {
-    padding-inline: 9px;
+    padding-top: 8px;
   }
 }
 
@@ -813,37 +869,6 @@ body {
   to {
     opacity: 1;
   }
-}
-
-.revealBar {
-  flex: none;
-  display: flex;
-  justify-content: center;
-  padding: 12px 0 max(16px, env(safe-area-inset-bottom));
-}
-
-.revealBtn {
-  padding: 10px 18px;
-  border: 0;
-  background: var(--accent);
-  color: var(--bg);
-  font-size: 14px;
-  letter-spacing: 0.02em;
-  cursor: pointer;
-}
-
-.revealBtn:hover:not(:disabled) {
-  opacity: 0.85;
-}
-
-.revealBtn:focus-visible {
-  outline: 2px solid rgba(196, 155, 255, 0.6);
-  outline-offset: 2px;
-}
-
-.revealBtn:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 .keyboardKeys {

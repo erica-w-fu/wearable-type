@@ -21,7 +21,7 @@ type Props = {
   sizePx?: number;
   className?: string;
   variant?: 'grid' | 'key' | 'wordSlot' | 'word';
-  /** When set, drives strip/tilt for a non-interactive preview (e.g. animated A tile). */
+  /** While set, drives strip/tilt for a preview (e.g. animated A tile); clear it to let a drag take over. */
   demoStrip?: GridDragStrip;
   loading?: 'eager' | 'lazy';
   fetchPriority?: 'high' | 'low' | 'auto';
@@ -258,7 +258,7 @@ export default function LetterRing({
 
   const onPointerDownGrid = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!isGridVariant || isDemo) return;
+      if (!isGridVariant) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
 
       setRotationStackReady(true);
@@ -276,7 +276,7 @@ export default function LetterRing({
       };
       attachWindowListeners();
     },
-    [attachWindowListeners, isGridVariant, isDemo, normalized],
+    [attachWindowListeners, isGridVariant, normalized],
   );
 
   const showImage = isGridVariant
@@ -348,7 +348,7 @@ export default function LetterRing({
       className={`ringTile ringTile--${variant} ${isGrabbing ? 'ringTile--grabbing' : ''} ${isDemo ? 'ringTile--demo' : ''} ${isPlaceholder ? 'ringTile--placeholder' : ''} ${className ?? ''}`}
       style={style}
       {...gridZoneProps}
-      onPointerDown={isDemo ? undefined : onPointerDownGrid}
+      onPointerDown={onPointerDownGrid}
       onPointerEnter={isDemo ? undefined : onPointerEnterGrid}
     >
       {normalized === '' ? null : isPlaceholder ? (

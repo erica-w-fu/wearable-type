@@ -1,9 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import GridADemoTile from '../components/GridADemoTile';
 import LetterRing from '../components/LetterRing';
 import { GridTurnContext } from '../contexts/GridTurnContext';
 import { gridImagePriority, prefetchRingSides } from '../lib/imageLoading';
-import { hasSeenGridDemo, markGridDemoSeen } from '../lib/gridRotate';
 
 export type GridColumns = 1 | 2 | 4;
 
@@ -13,21 +12,15 @@ function buildAlphabetLetters() {
 
 type Props = {
   columns: GridColumns;
-  /** The demo plays as soon as this turns true, when the images reach full color. */
+  /** The demo plays as soon as this turns true, when the instructions appear. */
   demoReady: boolean;
+  /** Whether a letter has been turned yet, which ends the demo. */
+  turned: boolean;
+  onTurn: () => void;
 };
 
-export default function GridView({ columns, demoReady }: Props) {
+export default function GridView({ columns, demoReady, turned, onTurn }: Props) {
   const letters = useMemo(() => buildAlphabetLetters(), []);
-  const [demoActive, setDemoActive] = useState(() => !hasSeenGridDemo());
-
-  const dismissDemo = useCallback(() => {
-    setDemoActive((playing) => {
-      if (!playing) return playing;
-      markGridDemoSeen();
-      return false;
-    });
-  }, []);
 
   useEffect(() => {
     const aboveFoldCount = columns * 2;
@@ -45,11 +38,11 @@ export default function GridView({ columns, demoReady }: Props) {
 
   return (
     <section className="gridStage">
-      <GridTurnContext.Provider value={demoActive ? dismissDemo : null}>
+      <GridTurnContext.Provider value={turned ? null : onTurn}>
         <div className={`gridContainer ${colClass}`}>
           {letters.map((letter, index) =>
             letter === 'A' ? (
-              <GridADemoTile key={letter} active={demoActive} ready={demoReady} />
+              <GridADemoTile key={letter} active={!turned} ready={demoReady} />
             ) : (
               <button
                 key={letter}

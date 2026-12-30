@@ -1,10 +1,37 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useMediaQuery } from '../hooks/useMediaQuery.ts';
+import { heroRingUrl } from '../lib/ringImages.ts';
 
 const WORDS = ['ALPHABET', 'RINGS'] as const;
 const LETTER_COUNT = WORDS[0].length + WORDS[1].length;
 const AUTO_LIFT_INTERVAL_MS = 2200;
-const BRIEF_LIFT_MS = 1000;
+/** Includes the rise, so the photo shows for about a second. */
+const BRIEF_LIFT_MS = 1500;
+type HeroGlyphProps = {
+  letter: string;
+};
+
+/** A letter that fades into its ring photo on the way up (timed in global.css). */
+function HeroGlyph({ letter }: HeroGlyphProps) {
+  const [photoReady, setPhotoReady] = useState(false);
+
+  return (
+    <span className={`heroGlyph ${photoReady ? 'heroGlyph--ready' : ''}`}>
+      <span className="heroChar">{letter}</span>
+      <img
+        className="heroPhoto"
+        src={heroRingUrl(letter)}
+        alt=""
+        decoding="sync"
+        draggable={false}
+        ref={(el) => {
+          if (el?.complete && el.naturalWidth > 0) setPhotoReady(true);
+        }}
+        onLoad={() => setPhotoReady(true)}
+      />
+    </span>
+  );
+}
 
 export default function Hero() {
   const titleRef = useRef<HTMLHeadingElement | null>(null);
@@ -92,7 +119,7 @@ export default function Hero() {
                     if (e.pointerType !== 'mouse') liftBriefly(index);
                   }}
                 >
-                  <span className="heroGlyph">{ch}</span>
+                  <HeroGlyph letter={ch} />
                 </span>
               );
             })}

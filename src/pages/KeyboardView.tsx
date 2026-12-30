@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import ControlRow from '../components/ControlRow';
 import LetterRing from '../components/LetterRing';
 import { prefetchRingSides } from '../lib/imageLoading';
 
@@ -23,7 +24,11 @@ type Reveal = {
   stepMs: number;
 };
 
-export default function KeyboardView() {
+type Props = {
+  onShowRings: () => void;
+};
+
+export default function KeyboardView({ onShowRings }: Props) {
   const [word, setWord] = useState('');
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
@@ -151,9 +156,24 @@ export default function KeyboardView() {
   return (
     <section className="keyboardStage" ref={stageRef}>
       <div className="keyboardLayout">
-        <p className={`gridIntro typeHint ${word === '' ? 'gridIntro--visible' : ''}`}>
-          start typing
-        </p>
+        <ControlRow
+          active="type"
+          hint="start typing"
+          hintVisible={word === ''}
+          onShowRings={onShowRings}
+          onShowType={focusInput}
+        >
+          <button
+            type="button"
+            className="ctrlBtn"
+            onPointerDown={keepInputFocused}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleReveal}
+            disabled={!reveal && !hasLetters}
+          >
+            {reveal ? 'back to type' : 'reveal rings'}
+          </button>
+        </ControlRow>
         <div className="wordAreaWrap">
           <input
             ref={wordInputRef}
@@ -191,19 +211,6 @@ export default function KeyboardView() {
               </div>
             )}
           </div>
-        </div>
-
-        <div className="revealBar">
-          <button
-            type="button"
-            className="revealBtn"
-            onPointerDown={keepInputFocused}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={toggleReveal}
-            disabled={!reveal && !hasLetters}
-          >
-            {reveal ? 'back to type' : 'reveal rings'}
-          </button>
         </div>
 
         {SHOW_ONSCREEN_KEYBOARD && (

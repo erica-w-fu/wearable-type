@@ -71,20 +71,3 @@ export const GRID_DEMO_PHASE_SEQUENCE: GridDemoPhase[] = [
 ];
 
 export const GRID_DEMO_STEP_MS = 325;
-export const GRID_DEMO_SEEN_KEY = 'beaded_grid_a_demo_seen';
-
-export function markGridDemoSeen() {
-  try {
-    window.sessionStorage.setItem(GRID_DEMO_SEEN_KEY, '1');
-  } catch {
-    /* private mode / quota */
-  }
-}
-
-export function hasSeenGridDemo() {
-  try {
-    return window.sessionStorage.getItem(GRID_DEMO_SEEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
